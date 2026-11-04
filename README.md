@@ -1,3 +1,5 @@
+![Kern](images/k.png)
+
 # Kern
 
 *A small C interpreter, built from scratch.*
