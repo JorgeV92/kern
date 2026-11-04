@@ -107,7 +107,23 @@ int main() {
 
 ## Building
 
-Build instructions will be added once the initial implementation is available.
+Kern requires CMake 3.20 or newer and a C++20 compiler.
+
+```sh
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Run the command-line program with a source file:
+
+```sh
+./build/kern path/to/program.c
+```
+
+Kern currently validates command-line arguments and reads the source file, but
+does not interpret it. See [language support](docs/language.md) for current
+behavior and limitations.
 
 ## References
 
