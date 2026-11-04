@@ -133,6 +133,47 @@ void test_invalid_arguments() {
           "extra arguments explain the problem");
 }
 
+void test_token_mode(const std::filesystem::path& directory) {
+    const auto source_path = directory / "tokens.c";
+    write_file(source_path, "int main() {\n    return 2 + 3 * 4;\n}\n");
+    const std::string filename = source_path.string();
+
+    const auto result = invoke_cli({"--tokens", filename});
+    check(result.status == 0, "token mode succeeds for a valid lexical subset");
+    check(result.error.empty(), "successful tokenization produces no error output");
+    check(result.output.find("1:1 KwInt") != std::string::npos,
+          "token output includes keyword names and locations");
+    check(result.output.find("1:5 Identifier") != std::string::npos,
+          "token output includes identifiers");
+    check(result.output.find("\"main\"") != std::string::npos,
+          "token output includes original lexemes");
+    check(result.output.find("IntegerLiteral") != std::string::npos,
+          "token output includes integer literals");
+    check(result.output.find("4:1 EndOfFile") != std::string::npos,
+          "token output includes the final EOF token");
+    check(result.output.find("interpretation is not implemented") == std::string::npos,
+          "token mode does not print the ordinary CLI message");
+
+    const auto missing_path = invoke_cli({"--tokens"});
+    check(missing_path.status == 2, "token mode requires a source path");
+    check(missing_path.error.find("--tokens requires a source file") != std::string::npos,
+          "missing token-mode paths produce a useful diagnostic");
+}
+
+void test_token_mode_error(const std::filesystem::path& directory) {
+    const auto source_path = directory / "invalid.c";
+    write_file(source_path, "int @");
+    const std::string filename = source_path.string();
+
+    const auto result = invoke_cli({"--tokens", filename});
+    check(result.status == 1, "lexical errors return a nonzero status");
+    check(result.output.empty(), "lexical errors do not print a partial token stream");
+    check(result.error.find(filename + ":1:5: error:") != std::string::npos,
+          "lexical diagnostics include the path and source location");
+    check(result.error.find("unsupported character '@'") != std::string::npos,
+          "lexical diagnostics explain the invalid character");
+}
+
 void test_missing_file(const std::filesystem::path& directory) {
     const std::string filename = (directory / "does-not-exist.c").string();
     const auto result = invoke_cli({filename});
@@ -154,6 +195,8 @@ int main() {
     test_valid_file(temporary_directory.path());
     test_empty_file(temporary_directory.path());
     test_invalid_arguments();
+    test_token_mode(temporary_directory.path());
+    test_token_mode_error(temporary_directory.path());
     test_missing_file(temporary_directory.path());
 
     if (failures != 0) {

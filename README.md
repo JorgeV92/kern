@@ -115,15 +115,16 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Run the command-line program with a source file:
+Run the command-line program with a source file, or inspect its tokens:
 
 ```sh
 ./build/kern path/to/program.c
+./build/kern --tokens examples/hello.c
 ```
 
-Kern currently validates command-line arguments and reads the source file, but
-does not interpret it. See [language support](docs/language.md) for current
-behavior and limitations.
+Kern currently reads and tokenizes source files, but does not parse or interpret
+them. See [language support](docs/language.md) for current behavior and
+limitations.
 
 ## References
 

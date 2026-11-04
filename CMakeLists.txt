@@ -16,6 +16,8 @@ endfunction()
 
 add_library(kern_core
     src/cli.cpp
+    src/lexer/lexer.cpp
+    src/lexer/token.cpp
     src/source.cpp
 )
 target_include_directories(kern_core PUBLIC include)
@@ -31,5 +33,10 @@ if(BUILD_TESTING)
     target_link_libraries(kern_tests PRIVATE kern_core)
     kern_configure_target(kern_tests)
 
+    add_executable(kern_lexer_tests tests/lexer_tests.cpp)
+    target_link_libraries(kern_lexer_tests PRIVATE kern_core)
+    kern_configure_target(kern_lexer_tests)
+
     add_test(NAME kern_tests COMMAND kern_tests)
+    add_test(NAME kern_lexer_tests COMMAND kern_lexer_tests)
 endif()
