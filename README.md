@@ -1,4 +1,4 @@
-![Kern](images/k.png)
+<img src="images/k.png" alt="Kern" width="627">
 
 # Kern
 
