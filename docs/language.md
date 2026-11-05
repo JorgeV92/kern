@@ -1,7 +1,7 @@
 # Kern language support
 
-Kern can tokenize its current C subset, but does not parse or interpret source
-yet.
+Kern can tokenize its current C subset and parse expression-only source into an
+AST. It does not parse statements or execute programs yet.
 
 ## Lexical syntax
 
@@ -21,21 +21,42 @@ Source offsets are zero-based byte offsets. Lines and columns are one-based,
 and columns count bytes rather than terminal display width. LF (`\n`), CRLF
 (`\r\n`), and standalone CR (`\r`) each count as one line ending.
 
+## Expression syntax
+
+```ebnf
+expression     = equality ;
+equality       = comparison ( ( "==" | "!=" ) comparison )* ;
+comparison     = term ( ( "<" | "<=" | ">" | ">=" ) term )* ;
+term           = factor ( ( "+" | "-" ) factor )* ;
+factor         = unary ( ( "*" | "/" ) unary )* ;
+unary          = ( "+" | "-" ) unary | primary ;
+primary        = INTEGER | "(" expression ")" ;
+```
+
+Binary operators associate to the left, and unary operators associate to the
+right. Identifiers and assignments are recognized by the lexer but rejected by
+the expression parser. Integer conversion and evaluation are not implemented.
+Recursive descent uses call-stack space proportional to parenthesis and unary
+nesting depth.
+
 ## Command-line behavior
 
 ```sh
 kern <source-file>
 kern --tokens <source-file>
+kern --ast <source-file>
 ```
 
 The first form reads the file and reports that interpretation is unavailable.
-The second prints the token kind, original lexeme, and starting location of
-each token, including end of file.
+The second prints tokens and their locations. The third parses one complete
+expression and prints its AST in prefix notation without executing it.
 
-- Exit status `0`: the requested file read or tokenization succeeded.
-- Exit status `1`: the file could not be read or contains a lexical error in
-  token mode.
+- Exit status `0`: the requested read, tokenization, or expression parse
+  succeeded.
+- Exit status `1`: file I/O failed, or token/AST inspection found a lexical or
+  syntax error.
 - Exit status `2`: the command-line arguments were invalid.
 
-No C code is executed. Successful tokenization does not imply that the source
-is syntactically or semantically valid C.
+Successful expression parsing does not imply that a complete C translation unit
+is valid. Statements, functions, semantic analysis, and execution remain
+unsupported.

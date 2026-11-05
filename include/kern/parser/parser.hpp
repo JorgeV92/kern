@@ -1,0 +1,46 @@
+#pragma once
+
+#include "kern/ast/expression.hpp"
+#include "kern/lexer/token.hpp"
+
+#include <cstddef>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace kern {
+
+struct ParseError {
+    SourceLocation location;
+    std::string message;
+};
+
+using ParseResult = std::variant<ExprPtr, ParseError>;
+
+class Parser {
+public:
+    explicit Parser(const std::vector<Token>& tokens);
+
+    [[nodiscard]] ParseResult parse_expression();
+
+private:
+    ParseResult parse_equality();
+    ParseResult parse_comparison();
+    ParseResult parse_term();
+    ParseResult parse_factor();
+    ParseResult parse_unary();
+    ParseResult parse_primary();
+
+    [[nodiscard]] const Token& peek() const;
+    [[nodiscard]] const Token& previous() const;
+    const Token& advance();
+    [[nodiscard]] bool at_end() const;
+    [[nodiscard]] bool check(TokenKind kind) const;
+    bool match(TokenKind kind);
+
+    const std::vector<Token>& tokens_;
+    std::size_t current_ = 0;
+    Token eof_token_{TokenKind::EndOfFile, {}, {}};
+};
+
+}  // namespace kern

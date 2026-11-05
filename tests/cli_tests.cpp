@@ -174,6 +174,45 @@ void test_token_mode_error(const std::filesystem::path& directory) {
           "lexical diagnostics explain the invalid character");
 }
 
+void test_ast_mode(const std::filesystem::path& directory) {
+    const auto source_path = directory / "expression.c";
+    write_file(source_path, "1 + 2 * 3\n");
+    const std::string filename = source_path.string();
+
+    const auto result = invoke_cli({"--ast", filename});
+    check(result.status == 0, "AST mode succeeds for a valid expression");
+    check(result.output == "(+ 1 (* 2 3))\n", "AST mode prints deterministic prefix notation");
+    check(result.error.empty(), "successful AST printing produces no error output");
+
+    const auto missing_path = invoke_cli({"--ast"});
+    check(missing_path.status == 2, "AST mode requires a source path");
+    check(missing_path.error.find("--ast requires a source file") != std::string::npos,
+          "missing AST-mode paths produce a useful diagnostic");
+}
+
+void test_ast_mode_errors(const std::filesystem::path& directory) {
+    const auto parse_path = directory / "parse-error.c";
+    write_file(parse_path, "1 +");
+    const std::string parse_filename = parse_path.string();
+
+    const auto parse_result = invoke_cli({"--ast", parse_filename});
+    check(parse_result.status == 1, "syntax errors return a nonzero AST-mode status");
+    check(parse_result.output.empty(), "syntax errors do not print a partial AST");
+    check(parse_result.error.find(parse_filename + ":1:4: error:") != std::string::npos,
+          "parser diagnostics include the path and source location");
+    check(parse_result.error.find("expected expression after '+'") != std::string::npos,
+          "parser diagnostics explain the missing operand");
+
+    const auto lexical_path = directory / "ast-lexical-error.c";
+    write_file(lexical_path, "1 + @");
+    const std::string lexical_filename = lexical_path.string();
+
+    const auto lexical_result = invoke_cli({"--ast", lexical_filename});
+    check(lexical_result.status == 1, "lexical errors return a nonzero AST-mode status");
+    check(lexical_result.error.find("unsupported character '@'") != std::string::npos,
+          "AST mode preserves lexer diagnostics");
+}
+
 void test_missing_file(const std::filesystem::path& directory) {
     const std::string filename = (directory / "does-not-exist.c").string();
     const auto result = invoke_cli({filename});
@@ -197,6 +236,8 @@ int main() {
     test_invalid_arguments();
     test_token_mode(temporary_directory.path());
     test_token_mode_error(temporary_directory.path());
+    test_ast_mode(temporary_directory.path());
+    test_ast_mode_errors(temporary_directory.path());
     test_missing_file(temporary_directory.path());
 
     if (failures != 0) {

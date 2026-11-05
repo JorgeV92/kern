@@ -115,16 +115,18 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Run the command-line program with a source file, or inspect its tokens:
+Run the command-line program with a source file, inspect its tokens, or print an
+expression AST:
 
 ```sh
 ./build/kern path/to/program.c
 ./build/kern --tokens examples/hello.c
+./build/kern --ast examples/expression.c
 ```
 
-Kern currently reads and tokenizes source files, but does not parse or interpret
-them. See [language support](docs/language.md) for current behavior and
-limitations.
+Kern currently tokenizes source files and parses expressions, but does not parse
+statements or interpret programs. See [language support](docs/language.md) for
+current behavior and limitations.
 
 ## References
 

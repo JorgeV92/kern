@@ -1,0 +1,83 @@
+#include "kern/ast/printer.hpp"
+
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+namespace kern {
+namespace {
+
+[[nodiscard]] std::string_view symbol(UnaryOperator op) {
+    switch (op) {
+        case UnaryOperator::Plus:
+            return "+";
+        case UnaryOperator::Negate:
+            return "-";
+    }
+    return "unknown";
+}
+
+[[nodiscard]] std::string_view symbol(BinaryOperator op) {
+    switch (op) {
+        case BinaryOperator::Add:
+            return "+";
+        case BinaryOperator::Subtract:
+            return "-";
+        case BinaryOperator::Multiply:
+            return "*";
+        case BinaryOperator::Divide:
+            return "/";
+        case BinaryOperator::Equal:
+            return "==";
+        case BinaryOperator::NotEqual:
+            return "!=";
+        case BinaryOperator::Less:
+            return "<";
+        case BinaryOperator::LessEqual:
+            return "<=";
+        case BinaryOperator::Greater:
+            return ">";
+        case BinaryOperator::GreaterEqual:
+            return ">=";
+    }
+    return "unknown";
+}
+
+void append_expression(const Expr& expression, std::string& output) {
+    if (const auto* literal = dynamic_cast<const IntegerLiteralExpr*>(&expression)) {
+        output += literal->lexeme;
+        return;
+    }
+
+    if (const auto* unary = dynamic_cast<const UnaryExpr*>(&expression)) {
+        output += '(';
+        output += symbol(unary->op);
+        output += ' ';
+        append_expression(*unary->operand, output);
+        output += ')';
+        return;
+    }
+
+    if (const auto* binary = dynamic_cast<const BinaryExpr*>(&expression)) {
+        output += '(';
+        output += symbol(binary->op);
+        output += ' ';
+        append_expression(*binary->left, output);
+        output += ' ';
+        append_expression(*binary->right, output);
+        output += ')';
+        return;
+    }
+
+    throw std::invalid_argument("unsupported expression node");
+}
+
+}  // namespace
+
+std::string print_expression(const Expr& expression) {
+    std::string output;
+    append_expression(expression, output);
+    return output;
+}
+
+}  // namespace kern
