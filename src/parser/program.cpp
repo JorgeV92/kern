@@ -1,0 +1,97 @@
+#include "kern/parser/parser.hpp"
+
+#include <memory>
+#include <utility>
+
+namespace kern {
+
+ProgramResult Parser::parse_program() {
+    Program program;
+    do {
+        FunctionResult function = parse_function();
+        if (const auto* error = std::get_if<ParseError>(&function)) {
+            return *error;
+        }
+        program.functions.push_back(std::move(std::get<Function>(function)));
+    } while (!at_end());
+    return program;
+}
+
+Parser::FunctionResult Parser::parse_function() {
+    if (!match(TokenKind::KwInt)) {
+        return ParseError{peek().location, "expected 'int' to start a function definition"};
+    }
+    if (!match(TokenKind::Identifier)) {
+        return ParseError{peek().location, "expected function name after 'int'"};
+    }
+    const Token name = previous();
+    if (!match(TokenKind::LeftParen)) {
+        return ParseError{peek().location, "expected '(' after function name"};
+    }
+
+    std::vector<Parameter> parameters;
+    if (!check(TokenKind::RightParen)) {
+        do {
+            if (!match(TokenKind::KwInt)) {
+                return ParseError{peek().location, "expected 'int' before parameter name"};
+            }
+            if (!match(TokenKind::Identifier)) {
+                return ParseError{peek().location, "expected parameter name after 'int'"};
+            }
+            parameters.push_back({previous().location, previous().lexeme});
+        } while (match(TokenKind::Comma));
+    }
+    if (!match(TokenKind::RightParen)) {
+        return ParseError{peek().location, "expected ')' after function parameters"};
+    }
+
+    BlockResult body = parse_block();
+    if (const auto* error = std::get_if<ParseError>(&body)) {
+        return *error;
+    }
+    return Function{name.location, name.lexeme, std::move(parameters),
+                    std::move(std::get<std::unique_ptr<BlockStmt>>(body))};
+}
+
+Parser::BlockResult Parser::parse_block() {
+    if (!match(TokenKind::LeftBrace)) {
+        return ParseError{peek().location, "expected '{' to start function body"};
+    }
+    auto block = std::make_unique<BlockStmt>(previous().location);
+    while (!match(TokenKind::RightBrace)) {
+        if (at_end()) {
+            return ParseError{peek().location, "expected '}' to close block"};
+        }
+        StatementResult statement = parse_statement();
+        if (const auto* error = std::get_if<ParseError>(&statement)) {
+            return *error;
+        }
+        block->statements.push_back(std::move(std::get<StmtPtr>(statement)));
+    }
+    return block;
+}
+
+Parser::StatementResult Parser::parse_statement() {
+    if (check(TokenKind::LeftBrace)) {
+        BlockResult block = parse_block();
+        if (const auto* error = std::get_if<ParseError>(&block)) {
+            return *error;
+        }
+        return StmtPtr(std::move(std::get<std::unique_ptr<BlockStmt>>(block)));
+    }
+
+    if (!match(TokenKind::KwReturn)) {
+        return ParseError{peek().location, "expected statement"};
+    }
+    const SourceLocation location = previous().location;
+    ParseResult value = parse_assignment();
+    if (const auto* error = std::get_if<ParseError>(&value)) {
+        return *error;
+    }
+    if (!match(TokenKind::Semicolon)) {
+        return ParseError{peek().location, "expected ';' after return value"};
+    }
+    return StmtPtr(std::make_unique<ReturnStmt>(location, std::move(std::get<ExprPtr>(value))));
+}
+
+}  // namespace kern

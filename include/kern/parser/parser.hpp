@@ -1,9 +1,11 @@
 #pragma once
 
 #include "kern/ast/expression.hpp"
+#include "kern/ast/program.hpp"
 #include "kern/lexer/token.hpp"
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <variant>
 #include <vector>
@@ -16,14 +18,24 @@ struct ParseError {
 };
 
 using ParseResult = std::variant<ExprPtr, ParseError>;
+using ProgramResult = std::variant<Program, ParseError>;
 
 class Parser {
 public:
     explicit Parser(const std::vector<Token>& tokens);
 
     [[nodiscard]] ParseResult parse_expression();
+    [[nodiscard]] ProgramResult parse_program();
 
 private:
+    using FunctionResult = std::variant<Function, ParseError>;
+    using BlockResult = std::variant<std::unique_ptr<BlockStmt>, ParseError>;
+    using StatementResult = std::variant<StmtPtr, ParseError>;
+
+    FunctionResult parse_function();
+    BlockResult parse_block();
+    StatementResult parse_statement();
+
     ParseResult parse_assignment();
     ParseResult parse_equality();
     ParseResult parse_comparison();

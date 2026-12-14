@@ -97,11 +97,51 @@ void append_expression(const Expr& expression, std::string& output) {
     throw std::invalid_argument("unsupported expression node");
 }
 
+void append_statement(const Stmt& statement, std::string& output) {
+    if (const auto* block = dynamic_cast<const BlockStmt*>(&statement)) {
+        output += "(block";
+        for (const auto& child : block->statements) {
+            output += ' ';
+            append_statement(*child, output);
+        }
+        output += ')';
+        return;
+    }
+
+    if (const auto* result = dynamic_cast<const ReturnStmt*>(&statement)) {
+        output += "(return ";
+        append_expression(*result->value, output);
+        output += ')';
+        return;
+    }
+
+    throw std::invalid_argument("unsupported statement node");
+}
+
 }  // namespace
 
 std::string print_expression(const Expr& expression) {
     std::string output;
     append_expression(expression, output);
+    return output;
+}
+
+std::string print_program(const Program& program) {
+    std::string output = "(program";
+    for (const auto& function : program.functions) {
+        output += " (function int ";
+        output += function.name;
+        output += " (params";
+        for (const auto& parameter : function.parameters) {
+            output += " (int ";
+            output += parameter.name;
+            output += ')';
+        }
+        output += ") ";
+        append_statement(*function.body, output);
+        output += ')';
+    }
+    output += ')';
     return output;
 }
 

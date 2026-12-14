@@ -1,0 +1,111 @@
+#include "kern/ast/printer.hpp"
+#include "kern/lexer/lexer.hpp"
+#include "kern/parser/parser.hpp"
+
+#include <iostream>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+namespace {
+
+int checks = 0;
+int failures = 0;
+
+void check(bool condition, std::string_view description) {
+    ++checks;
+    if (!condition) {
+        ++failures;
+        std::cerr << "FAIL: " << description << '\n';
+    }
+}
+
+kern::ProgramResult parse(std::string_view source) {
+    const auto result = kern::Lexer(source).tokenize();
+    kern::Parser parser(std::get<std::vector<kern::Token>>(result));
+    return parser.parse_program();
+}
+
+void expect_program(std::string_view source, std::string_view expected) {
+    const auto parsed = parse(source);
+    if (const auto* error = std::get_if<kern::ParseError>(&parsed)) {
+        check(false, source);
+        std::cerr << "Unexpected parse error: " << error->message << '\n';
+        return;
+    }
+    const auto actual = kern::print_program(std::get<kern::Program>(parsed));
+    check(actual == expected, source);
+    if (actual != expected) {
+        std::cerr << "Expected: " << expected << "\nActual:   " << actual << '\n';
+    }
+}
+
+void expect_error(std::string_view source, std::string_view message,
+                  std::size_t line, std::size_t column) {
+    const auto parsed = parse(source);
+    const auto* error = std::get_if<kern::ParseError>(&parsed);
+    check(error != nullptr, source);
+    if (error != nullptr) {
+        check(error->message.find(message) != std::string_view::npos, source);
+        check(error->location.line == line && error->location.column == column, source);
+    }
+}
+
+void test_functions() {
+    expect_program("int main() { return 2 + 3 * 4; }",
+                   "(program (function int main (params) (block (return (+ 2 (* 3 4))))))");
+    expect_program("int add(int x, int y) { return x + y; }\n"
+                   "int main() { {} { return add(4, 7); } }",
+                   "(program (function int add (params (int x) (int y)) (block (return (+ x y))))"
+                   " (function int main (params) (block (block) (block (return (call add 4 7))))))");
+    expect_program("int empty() { /* nothing */ }",
+                   "(program (function int empty (params) (block)))");
+}
+
+void test_locations() {
+    const auto parsed = parse("int f(int n) {\r\n  return n;\r\n}");
+    const auto* program = std::get_if<kern::Program>(&parsed);
+    check(program != nullptr && program->functions.size() == 1, "one function parses");
+    if (program == nullptr || program->functions.size() != 1) {
+        return;
+    }
+    const auto& function = program->functions.front();
+    check(function.location.column == 5 && function.parameters.size() == 1
+              && function.parameters.front().location.column == 11,
+          "function and parameter locations point to their names");
+    check(function.body->location.column == 14, "block starts at its opening brace");
+    check(function.body->statements.size() == 1
+              && function.body->statements.front()->location.line == 2
+              && function.body->statements.front()->location.column == 3,
+          "return statement starts at its keyword");
+}
+
+void test_function_errors() {
+    expect_error("", "expected 'int'", 1, 1);
+    expect_error("int () {}", "function name", 1, 5);
+    expect_error("int x;", "expected '('", 1, 6);
+    expect_error("int f(n) {}", "expected 'int'", 1, 7);
+    expect_error("int f(int) {}", "parameter name", 1, 10);
+    expect_error("int f(int n,) {}", "expected 'int'", 1, 13);
+    expect_error("int f(int n {}", "expected ')'", 1, 13);
+    expect_error("int f();", "expected '{'", 1, 8);
+    expect_error("int f() { return ; }", "expected expression", 1, 18);
+    expect_error("int f() { return 0\n}", "expected ';'", 2, 1);
+    expect_error("int f() { {}\n", "expected '}'", 2, 1);
+    expect_error("int f() {}\nreturn 1;", "expected 'int'", 2, 1);
+}
+
+}  // namespace
+
+int main() {
+    test_functions();
+    test_locations();
+    test_function_errors();
+
+    if (failures != 0) {
+        std::cerr << failures << " of " << checks << " checks failed\n";
+        return 1;
+    }
+    std::cout << checks << " checks passed\n";
+    return 0;
+}
