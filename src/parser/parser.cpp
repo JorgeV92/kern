@@ -9,6 +9,7 @@ namespace {
 
 [[nodiscard]] bool is_expression_operator(TokenKind kind) {
     switch (kind) {
+        case TokenKind::Equal:
         case TokenKind::Plus:
         case TokenKind::Minus:
         case TokenKind::Star:
@@ -43,13 +44,9 @@ Parser::Parser(const std::vector<Token>& tokens) : tokens_(tokens) {
 }
 
 ParseResult Parser::parse_expression() {
-    ParseResult expression = parse_equality();
+    ParseResult expression = parse_assignment();
     if (std::holds_alternative<ParseError>(expression)) {
         return expression;
-    }
-
-    if (check(TokenKind::Equal)) {
-        return ParseError{peek().location, "assignment expressions are not supported yet"};
     }
 
     if (!at_end()) {
@@ -59,6 +56,26 @@ ParseResult Parser::parse_expression() {
     }
 
     return expression;
+}
+
+ParseResult Parser::parse_assignment() {
+    ParseResult left = parse_equality();
+    if (std::holds_alternative<ParseError>(left) || !match(TokenKind::Equal)) {
+        return left;
+    }
+
+    const SourceLocation equal_location = previous().location;
+    const auto* target = dynamic_cast<const IdentifierExpr*>(std::get<ExprPtr>(left).get());
+    if (target == nullptr) {
+        return ParseError{equal_location, "expected an identifier as assignment target"};
+    }
+
+    ParseResult right = parse_assignment();
+    if (std::holds_alternative<ParseError>(right)) {
+        return right;
+    }
+    return ExprPtr(std::make_unique<AssignmentExpr>(
+        *target, equal_location, std::move(std::get<ExprPtr>(right))));
 }
 
 ParseResult Parser::parse_equality() {
@@ -200,22 +217,20 @@ ParseResult Parser::parse_primary() {
         return ExprPtr(std::make_unique<IntegerLiteralExpr>(literal.location, literal.lexeme));
     }
 
+    if (match(TokenKind::Identifier)) {
+        const Token identifier = previous();
+        return ExprPtr(std::make_unique<IdentifierExpr>(identifier.location, identifier.lexeme));
+    }
+
     if (match(TokenKind::LeftParen)) {
-        ParseResult expression = parse_equality();
+        ParseResult expression = parse_assignment();
         if (std::holds_alternative<ParseError>(expression)) {
             return expression;
-        }
-        if (check(TokenKind::Equal)) {
-            return ParseError{peek().location, "assignment expressions are not supported yet"};
         }
         if (!match(TokenKind::RightParen)) {
             return ParseError{peek().location, "expected ')' to close expression"};
         }
         return expression;
-    }
-
-    if (check(TokenKind::Identifier)) {
-        return ParseError{peek().location, "identifiers are not supported in expressions yet"};
     }
 
     if (current_ > 0 && is_expression_operator(previous().kind)) {

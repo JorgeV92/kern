@@ -49,6 +49,20 @@ void append_expression(const Expr& expression, std::string& output) {
         return;
     }
 
+    if (const auto* identifier = dynamic_cast<const IdentifierExpr*>(&expression)) {
+        output += identifier->name;
+        return;
+    }
+
+    if (const auto* assignment = dynamic_cast<const AssignmentExpr*>(&expression)) {
+        output += "(= ";
+        output += assignment->name;
+        output += ' ';
+        append_expression(*assignment->value, output);
+        output += ')';
+        return;
+    }
+
     if (const auto* unary = dynamic_cast<const UnaryExpr*>(&expression)) {
         output += '(';
         output += symbol(unary->op);

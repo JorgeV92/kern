@@ -24,6 +24,7 @@ public:
     [[nodiscard]] ParseResult parse_expression();
 
 private:
+    ParseResult parse_assignment();
     ParseResult parse_equality();
     ParseResult parse_comparison();
     ParseResult parse_term();
