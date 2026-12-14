@@ -30,8 +30,14 @@ std::string_view token_kind_name(TokenKind kind) {
             return "Equal";
         case TokenKind::EqualEqual:
             return "EqualEqual";
+        case TokenKind::Bang:
+            return "Bang";
         case TokenKind::BangEqual:
             return "BangEqual";
+        case TokenKind::AmpAmp:
+            return "AmpAmp";
+        case TokenKind::PipePipe:
+            return "PipePipe";
         case TokenKind::Less:
             return "Less";
         case TokenKind::LessEqual:

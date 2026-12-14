@@ -1,3 +1,4 @@
+#include "kern/ast/printer.hpp"
 #include "kern/lexer/lexer.hpp"
 #include "kern/parser/parser.hpp"
 
@@ -167,6 +168,8 @@ void test_binary_operators() {
         {"1 <= 2", kern::BinaryOperator::LessEqual},
         {"1 > 2", kern::BinaryOperator::Greater},
         {"1 >= 2", kern::BinaryOperator::GreaterEqual},
+        {"1 && 2", kern::BinaryOperator::LogicalAnd},
+        {"1 || 2", kern::BinaryOperator::LogicalOr},
     };
 
     for (const auto& test_case : cases) {
@@ -299,15 +302,59 @@ void test_parenthesis_errors() {
                  "extra closing parenthesis is not ignored");
 }
 
-void test_trailing_and_unsupported_expressions() {
+void expect_expression(std::string_view input, std::string_view expected) {
+    const auto parsed = parse(input);
+    if (const auto* expression = root(*parsed, input)) {
+        check(kern::print_expression(*expression) == expected, input);
+    }
+}
+
+void test_identifiers_and_assignments() {
+    expect_expression("value + 1", "(+ value 1)");
+    expect_expression("a = b = c == 2", "(= a (= b (== c 2)))");
+    expect_expression("((a)) = (b = 3) + 1", "(= a (+ (= b 3) 1))");
+
+    const auto parsed = parse("\n  sum = _x2");
+    const auto* assignment = dynamic_cast<const kern::AssignmentExpr*>(
+        root(*parsed, "assignment parses"));
+    check(assignment != nullptr, "assignment has its own node");
+    if (assignment != nullptr) {
+        check(assignment->name == "sum" && assignment->location.line == 2
+                  && assignment->location.column == 3 && assignment->operator_location.column == 7,
+              "assignment retains target and equals locations");
+        const auto* value = dynamic_cast<const kern::IdentifierExpr*>(assignment->value.get());
+        check(value != nullptr && value->name == "_x2" && value->location.column == 9,
+              "identifier retains its name and location");
+    }
+}
+
+void test_logical_expressions() {
+    expect_expression("ok = !x || a && b != 0", "(= ok (|| (! x) (&& a (!= b 0))))");
+    expect_expression("!!a * b", "(* (! (! a)) b)");
+    expect_expression("a || b || c", "(|| (|| a b) c)");
+    expect_expression("(a || b) && !test()", "(&& (|| a b) (! (call test)))");
+    expect_error("!", "expected expression after '!'", 1, 2, "missing negated expression");
+    expect_error("x &&", "expected expression after '&&'", 1, 5, "missing logical operand");
+}
+
+void test_calls() {
+    expect_expression("read()", "(call read)");
+    expect_expression("n * factorial(n - 1)", "(* n (call factorial (- n 1)))");
+    expect_expression("-f(g(), x = 2, a + b * c)", "(- (call f (call g) (= x 2) (+ a (* b c))))");
+    expect_error("f(,x)", "expected expression", 1, 3, "missing first argument");
+    expect_error("f(1,)", "expected expression", 1, 5, "trailing argument comma");
+    expect_error("f(1 2)", "expected ')'", 1, 5, "arguments need commas");
+    expect_error("f(1", "expected ')'", 1, 4, "unclosed call");
+    expect_error("f() = 1", "assignment target", 1, 5, "cannot assign to a call");
+}
+
+void test_trailing_tokens_and_invalid_assignments() {
     expect_error("1 2", "unexpected token '2' after expression", 1, 3,
                  "trailing tokens are rejected");
-    expect_error("value + 1", "identifiers are not supported", 1, 1,
-                 "identifiers have an explicit unsupported diagnostic");
-    expect_error("1 = 2", "assignment expressions are not supported", 1, 3,
-                 "assignment has an explicit unsupported diagnostic");
-    expect_error("(1 = 2)", "assignment expressions are not supported", 1, 4,
-                 "parenthesized assignment is also rejected");
+    expect_error("1 = 2", "assignment target", 1, 3, "cannot assign to a literal");
+    expect_error("(a + b = 2)", "assignment target", 1, 8, "cannot assign to a sum");
+    expect_error("-x = 3", "assignment target", 1, 4, "cannot assign to a negation");
+    expect_error("x =", "expected expression after '='", 1, 4, "assignment requires a value");
 }
 
 void test_deep_nesting() {
@@ -320,6 +367,28 @@ void test_deep_nesting() {
     const auto parsed = parse(source);
     expect_literal(root(*parsed, "deeply nested parentheses parse"), "1",
                    "reasonable nesting depth preserves the enclosed expression");
+}
+
+void test_expression_limits() {
+    std::string calls;
+    std::string assignments;
+    for (int i = 0; i < 257; ++i) {
+        calls += "f(";
+        assignments += "x=";
+    }
+    expect_error(calls + "1" + std::string(257, ')'), "expression nesting", 1, 515,
+                 "nested calls share the expression nesting limit");
+    expect_error(assignments + "1", "expression nesting", 1, 515,
+                 "nested assignments stop before exhausting the call stack");
+    expect_error(std::string(257, '!') + "1", "expression nesting", 1, 258,
+                 "unary operators count toward the nesting limit");
+
+    std::string chain = "1";
+    for (int i = 0; i < 2049; ++i) {
+        chain += "+1";
+    }
+    expect_error(chain, "too many binary operators", 1, 4098,
+                 "flat binary chains cannot produce unbounded tree depth");
 }
 
 void test_empty_token_stream() {
@@ -350,8 +419,12 @@ int main() {
     test_unary_precedence();
     test_missing_operands();
     test_parenthesis_errors();
-    test_trailing_and_unsupported_expressions();
+    test_identifiers_and_assignments();
+    test_logical_expressions();
+    test_calls();
+    test_trailing_tokens_and_invalid_assignments();
     test_deep_nesting();
+    test_expression_limits();
     test_empty_token_stream();
 
     if (failures != 0) {

@@ -81,10 +81,20 @@ LexResult Lexer::tokenize() {
                     match('=') ? TokenKind::EqualEqual : TokenKind::Equal, start));
                 break;
             case '!':
-                if (!match('=')) {
-                    return LexicalError{start, "expected '=' after '!'"};
+                tokens.push_back(make_token(
+                    match('=') ? TokenKind::BangEqual : TokenKind::Bang, start));
+                break;
+            case '&':
+                if (!match('&')) {
+                    return LexicalError{start, "expected '&' after '&'"};
                 }
-                tokens.push_back(make_token(TokenKind::BangEqual, start));
+                tokens.push_back(make_token(TokenKind::AmpAmp, start));
+                break;
+            case '|':
+                if (!match('|')) {
+                    return LexicalError{start, "expected '|' after '|'"};
+                }
+                tokens.push_back(make_token(TokenKind::PipePipe, start));
                 break;
             case '<':
                 tokens.push_back(make_token(

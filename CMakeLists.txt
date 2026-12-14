@@ -20,6 +20,7 @@ add_library(kern_core
     src/lexer/lexer.cpp
     src/lexer/token.cpp
     src/parser/parser.cpp
+    src/parser/program.cpp
     src/source.cpp
 )
 target_include_directories(kern_core PUBLIC include)
@@ -51,9 +52,14 @@ if(BUILD_TESTING)
     target_link_libraries(kern_parser_tests PRIVATE kern_core)
     kern_configure_target(kern_parser_tests)
 
+    add_executable(kern_program_tests tests/program_tests.cpp)
+    target_link_libraries(kern_program_tests PRIVATE kern_core)
+    kern_configure_target(kern_program_tests)
+
     add_test(NAME kern_tests COMMAND kern_tests)
     add_test(NAME kern_lexer_tests COMMAND kern_lexer_tests)
     add_test(NAME kern_ast_tests COMMAND kern_ast_tests)
     add_test(NAME kern_ast_printer_tests COMMAND kern_ast_printer_tests)
     add_test(NAME kern_parser_tests COMMAND kern_parser_tests)
+    add_test(NAME kern_program_tests COMMAND kern_program_tests)
 endif()

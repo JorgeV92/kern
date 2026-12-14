@@ -5,6 +5,7 @@
 #include <memory>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace kern {
 
@@ -30,9 +31,36 @@ struct IntegerLiteralExpr final : Expr {
     std::string_view lexeme;
 };
 
+struct IdentifierExpr final : Expr {
+    IdentifierExpr(SourceLocation source_location, std::string_view identifier)
+        : Expr(source_location), name(identifier) {}
+
+    std::string_view name;
+};
+
+struct CallExpr final : Expr {
+    CallExpr(SourceLocation source_location, std::string_view function_name,
+             std::vector<ExprPtr> args)
+        : Expr(source_location), callee(function_name), arguments(std::move(args)) {}
+
+    std::string_view callee;
+    std::vector<ExprPtr> arguments;
+};
+
+struct AssignmentExpr final : Expr {
+    AssignmentExpr(const IdentifierExpr& target, SourceLocation equal_location, ExprPtr rhs)
+        : Expr(target.location), name(target.name), operator_location(equal_location),
+          value(std::move(rhs)) {}
+
+    std::string_view name;
+    SourceLocation operator_location;
+    ExprPtr value;
+};
+
 enum class UnaryOperator {
     Plus,
     Negate,
+    LogicalNot,
 };
 
 struct UnaryExpr final : Expr {
@@ -60,6 +88,8 @@ enum class BinaryOperator {
     LessEqual,
     Greater,
     GreaterEqual,
+    LogicalAnd,
+    LogicalOr,
 };
 
 struct BinaryExpr final : Expr {
