@@ -62,6 +62,9 @@ Parser::BlockResult Parser::parse_block(std::size_t depth) {
         if (at_end()) {
             return ParseError{peek().location, "expected '}' to close block"};
         }
+        if (check(TokenKind::KwElse)) {
+            return ParseError{peek().location, "unexpected 'else' without a matching 'if'"};
+        }
         StatementResult statement = check(TokenKind::KwInt) ? parse_declaration()
                                                             : parse_statement(depth);
         if (const auto* error = std::get_if<ParseError>(&statement)) {
@@ -101,9 +104,12 @@ Parser::StatementResult Parser::parse_statement(std::size_t depth) {
         return parse_control_statement(depth);
     }
     if (check(TokenKind::KwElse)) {
-        return ParseError{peek().location, "unexpected 'else' without a matching 'if'"};
+        return ParseError{peek().location, "expected statement before 'else'"};
     }
-    if (at_end() || check(TokenKind::RightBrace) || check(TokenKind::KwInt)) {
+    if (check(TokenKind::KwInt)) {
+        return ParseError{peek().location, "enclose the declaration in braces to form a statement"};
+    }
+    if (at_end() || check(TokenKind::RightBrace)) {
         return ParseError{peek().location, "expected statement"};
     }
     if (check(TokenKind::LeftBrace)) {

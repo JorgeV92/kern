@@ -96,7 +96,8 @@ void test_control_flow() {
     expect_error("int f(){\nwhile x ; }", "expected '(' after 'while'", 2, 7);
     expect_error("int f(){\nif () ; }", "expected expression", 2, 5);
     expect_error("int f(){\nwhile (x {} }", "expected ')' after condition", 2, 10);
-    expect_error("int f(){\nif (x) int y; }", "expected statement", 2, 8);
+    expect_error("int f(){\nif (x) int y; }", "enclose the declaration in braces", 2, 8);
+    expect_error("int f(){\nif (x) else ; }", "expected statement before 'else'", 2, 8);
     expect_error("int f(){\nwhile (x) }", "expected statement", 2, 11);
     expect_error("int f(){\nif (x) ; else", "expected statement", 2, 14);
     expect_error("int f(){\nelse ; }", "unexpected 'else'", 2, 1);
