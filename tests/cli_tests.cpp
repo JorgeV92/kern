@@ -190,6 +190,38 @@ void test_ast_mode(const std::filesystem::path& directory) {
           "missing AST-mode paths produce a useful diagnostic");
 }
 
+void test_program_ast(const std::filesystem::path& directory) {
+    const auto path = directory / "factorial.c";
+    const std::string filename = path.string();
+    write_file(path, R"(// Recursive factorial
+int factorial(int n) {
+    if (n <= 1) {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+int main() {
+    int result = factorial(5);
+    return result;
+}
+)");
+    const auto result = invoke_cli({"--ast", filename});
+    check(result.status == 0 && result.error.empty(), "AST mode accepts a complete program");
+    check(result.output ==
+              "(program (function int factorial (params (int n)) (block"
+              " (if (<= n 1) (block (return 1))) (return (* n (call factorial (- n 1))))))"
+              " (function int main (params) (block (decl int result (call factorial 5))"
+              " (return result))))\n",
+          "program AST preserves function order, control flow and recursive calls");
+
+    write_file(path, "int first() { return 1; }\r\nint second() {\r\n    return 2\r\n}");
+    const auto invalid = invoke_cli({"--ast", filename});
+    check(invalid.status == 1 && invalid.output.empty(),
+          "a malformed second function does not print a partial AST");
+    check(invalid.error == filename + ":4:1: error: expected ';' after return value\n",
+          "program syntax errors include the path, line and column");
+}
+
 void test_ast_mode_errors(const std::filesystem::path& directory) {
     const auto parse_path = directory / "parse-error.c";
     write_file(parse_path, "1 +");
@@ -237,6 +269,7 @@ int main() {
     test_token_mode(temporary_directory.path());
     test_token_mode_error(temporary_directory.path());
     test_ast_mode(temporary_directory.path());
+    test_program_ast(temporary_directory.path());
     test_ast_mode_errors(temporary_directory.path());
     test_missing_file(temporary_directory.path());
 

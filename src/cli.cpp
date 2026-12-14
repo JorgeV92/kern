@@ -66,14 +66,17 @@ int run_cli(const std::vector<std::string_view>& arguments,
     }
 
     if (token_mode || ast_mode) {
+        const auto report_error = [&](const auto& diagnostic) {
+            error << path << ':' << diagnostic.location.line << ':'
+                  << diagnostic.location.column << ": error: " << diagnostic.message << '\n';
+            return 1;
+        };
+
         const auto& source_text = std::get<std::string>(source);
         Lexer lexer(source_text);
         const LexResult lex_result = lexer.tokenize();
         if (const auto* lexical_error = std::get_if<LexicalError>(&lex_result)) {
-            error << path << ':' << lexical_error->location.line << ':'
-                  << lexical_error->location.column << ": error: "
-                  << lexical_error->message << '\n';
-            return 1;
+            return report_error(*lexical_error);
         }
 
         const auto& tokens = std::get<std::vector<Token>>(lex_result);
@@ -83,12 +86,18 @@ int run_cli(const std::vector<std::string_view>& arguments,
         }
 
         Parser parser(tokens);
+        if (!tokens.empty() && tokens.front().kind == TokenKind::KwInt) {
+            const ProgramResult program = parser.parse_program();
+            if (const auto* parse_error = std::get_if<ParseError>(&program)) {
+                return report_error(*parse_error);
+            }
+            output << print_program(std::get<Program>(program)) << '\n';
+            return 0;
+        }
+
         const ParseResult parse_result = parser.parse_expression();
         if (const auto* parse_error = std::get_if<ParseError>(&parse_result)) {
-            error << path << ':' << parse_error->location.line << ':'
-                  << parse_error->location.column << ": error: " << parse_error->message
-                  << '\n';
-            return 1;
+            return report_error(*parse_error);
         }
 
         output << print_expression(*std::get<ExprPtr>(parse_result)) << '\n';
