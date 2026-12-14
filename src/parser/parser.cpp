@@ -15,26 +15,30 @@ struct BinaryInfo {
 
 [[nodiscard]] std::optional<BinaryInfo> binary_operator(TokenKind kind) {
     switch (kind) {
+        case TokenKind::PipePipe:
+            return BinaryInfo{BinaryOperator::LogicalOr, 1};
+        case TokenKind::AmpAmp:
+            return BinaryInfo{BinaryOperator::LogicalAnd, 2};
         case TokenKind::EqualEqual:
-            return BinaryInfo{BinaryOperator::Equal, 1};
+            return BinaryInfo{BinaryOperator::Equal, 3};
         case TokenKind::BangEqual:
-            return BinaryInfo{BinaryOperator::NotEqual, 1};
+            return BinaryInfo{BinaryOperator::NotEqual, 3};
         case TokenKind::Less:
-            return BinaryInfo{BinaryOperator::Less, 2};
+            return BinaryInfo{BinaryOperator::Less, 4};
         case TokenKind::LessEqual:
-            return BinaryInfo{BinaryOperator::LessEqual, 2};
+            return BinaryInfo{BinaryOperator::LessEqual, 4};
         case TokenKind::Greater:
-            return BinaryInfo{BinaryOperator::Greater, 2};
+            return BinaryInfo{BinaryOperator::Greater, 4};
         case TokenKind::GreaterEqual:
-            return BinaryInfo{BinaryOperator::GreaterEqual, 2};
+            return BinaryInfo{BinaryOperator::GreaterEqual, 4};
         case TokenKind::Plus:
-            return BinaryInfo{BinaryOperator::Add, 3};
+            return BinaryInfo{BinaryOperator::Add, 5};
         case TokenKind::Minus:
-            return BinaryInfo{BinaryOperator::Subtract, 3};
+            return BinaryInfo{BinaryOperator::Subtract, 5};
         case TokenKind::Star:
-            return BinaryInfo{BinaryOperator::Multiply, 4};
+            return BinaryInfo{BinaryOperator::Multiply, 6};
         case TokenKind::Slash:
-            return BinaryInfo{BinaryOperator::Divide, 4};
+            return BinaryInfo{BinaryOperator::Divide, 6};
         default:
             return std::nullopt;
     }
@@ -121,6 +125,8 @@ ParseResult Parser::parse_unary() {
         unary_operator = UnaryOperator::Plus;
     } else if (match(TokenKind::Minus)) {
         unary_operator = UnaryOperator::Negate;
+    } else if (match(TokenKind::Bang)) {
+        unary_operator = UnaryOperator::LogicalNot;
     } else {
         return parse_primary();
     }
@@ -161,7 +167,7 @@ ParseResult Parser::parse_primary() {
         return expression;
     }
 
-    if (current_ > 0 && (previous().kind == TokenKind::Equal
+    if (current_ > 0 && (previous().kind == TokenKind::Equal || previous().kind == TokenKind::Bang
                          || binary_operator(previous().kind))) {
         return ParseError{peek().location,
                           std::string("expected expression after '")

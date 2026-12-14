@@ -13,6 +13,8 @@ namespace {
             return "+";
         case UnaryOperator::Negate:
             return "-";
+        case UnaryOperator::LogicalNot:
+            return "!";
     }
     return "unknown";
 }
@@ -39,6 +41,10 @@ namespace {
             return ">";
         case BinaryOperator::GreaterEqual:
             return ">=";
+        case BinaryOperator::LogicalAnd:
+            return "&&";
+        case BinaryOperator::LogicalOr:
+            return "||";
     }
     return "unknown";
 }

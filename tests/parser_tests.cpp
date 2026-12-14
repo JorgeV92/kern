@@ -168,6 +168,8 @@ void test_binary_operators() {
         {"1 <= 2", kern::BinaryOperator::LessEqual},
         {"1 > 2", kern::BinaryOperator::Greater},
         {"1 >= 2", kern::BinaryOperator::GreaterEqual},
+        {"1 && 2", kern::BinaryOperator::LogicalAnd},
+        {"1 || 2", kern::BinaryOperator::LogicalOr},
     };
 
     for (const auto& test_case : cases) {
@@ -326,6 +328,15 @@ void test_identifiers_and_assignments() {
     }
 }
 
+void test_logical_expressions() {
+    expect_expression("ok = !x || a && b != 0", "(= ok (|| (! x) (&& a (!= b 0))))");
+    expect_expression("!!a * b", "(* (! (! a)) b)");
+    expect_expression("a || b || c", "(|| (|| a b) c)");
+    expect_expression("(a || b) && !test()", "(&& (|| a b) (! (call test)))");
+    expect_error("!", "expected expression after '!'", 1, 2, "missing negated expression");
+    expect_error("x &&", "expected expression after '&&'", 1, 5, "missing logical operand");
+}
+
 void test_calls() {
     expect_expression("read()", "(call read)");
     expect_expression("n * factorial(n - 1)", "(* n (call factorial (- n 1)))");
@@ -387,6 +398,7 @@ int main() {
     test_missing_operands();
     test_parenthesis_errors();
     test_identifiers_and_assignments();
+    test_logical_expressions();
     test_calls();
     test_trailing_tokens_and_invalid_assignments();
     test_deep_nesting();

@@ -60,6 +60,7 @@ struct AssignmentExpr final : Expr {
 enum class UnaryOperator {
     Plus,
     Negate,
+    LogicalNot,
 };
 
 struct UnaryExpr final : Expr {
@@ -87,6 +88,8 @@ enum class BinaryOperator {
     LessEqual,
     Greater,
     GreaterEqual,
+    LogicalAnd,
+    LogicalOr,
 };
 
 struct BinaryExpr final : Expr {

@@ -78,6 +78,9 @@ void test_block_items() {
 }
 
 void test_control_flow() {
+    expect_program("int f() { if (!x || y && z) return 1; else return 0; }",
+                   "(program (function int f (params) (block"
+                   " (if (|| (! x) (&& y z)) (return 1) (return 0)))))");
     expect_program("int f(int n) { while (n > 0) { n = n - 1; } return n; }",
                    "(program (function int f (params (int n)) (block"
                    " (while (> n 0) (block (expr (= n (- n 1))))) (return n))))");
