@@ -93,10 +93,11 @@ Parser::StatementResult Parser::parse_declaration() {
 }
 
 Parser::StatementResult Parser::parse_statement(std::size_t depth) {
-    if (depth > max_nesting) {
+    const bool control = check(TokenKind::KwIf) || check(TokenKind::KwWhile);
+    if (depth >= max_nesting && (control || check(TokenKind::LeftBrace))) {
         return ParseError{peek().location, "statement nesting limit exceeded"};
     }
-    if (check(TokenKind::KwIf) || check(TokenKind::KwWhile)) {
+    if (control) {
         return parse_control_statement(depth);
     }
     if (check(TokenKind::KwElse)) {

@@ -107,9 +107,15 @@ void test_statement_limits() {
     for (int i = 0; i < 257; ++i) {
         nested += "if(x)\n";
     }
-    expect_error(nested + ";}", "statement nesting", 259, 1);
-    expect_error("int f(){\n" + std::string(257, '{') + ";" + std::string(258, '}'),
-                 "statement nesting", 2, 258);
+    expect_error(nested + ";}", "statement nesting", 258, 1);
+    const auto open = "int f(){\n" + std::string(257, '{');
+    const auto close = std::string(258, '}');
+    expect_error(open + ";" + close, "statement nesting", 2, 257);
+    expect_error(open + close, "statement nesting", 2, 257);
+    expect_error(open + "int x;" + close, "statement nesting", 2, 257);
+    check(std::holds_alternative<kern::Program>(
+              parse("int f(){" + std::string(256, '{') + ";" + std::string(257, '}'))),
+          "a block at the nesting limit is accepted");
 
     std::string siblings = "int f(){";
     for (int i = 0; i < 2100; ++i) {
