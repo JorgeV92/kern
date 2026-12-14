@@ -62,13 +62,34 @@ Parser::BlockResult Parser::parse_block() {
         if (at_end()) {
             return ParseError{peek().location, "expected '}' to close block"};
         }
-        StatementResult statement = parse_statement();
+        StatementResult statement = check(TokenKind::KwInt) ? parse_declaration()
+                                                            : parse_statement();
         if (const auto* error = std::get_if<ParseError>(&statement)) {
             return *error;
         }
         block->statements.push_back(std::move(std::get<StmtPtr>(statement)));
     }
     return block;
+}
+
+Parser::StatementResult Parser::parse_declaration() {
+    const SourceLocation location = advance().location;
+    if (!match(TokenKind::Identifier)) {
+        return ParseError{peek().location, "expected variable name after 'int'"};
+    }
+    const Token name = previous();
+    ExprPtr initializer;
+    if (match(TokenKind::Equal)) {
+        ParseResult value = parse_assignment();
+        if (const auto* error = std::get_if<ParseError>(&value)) {
+            return *error;
+        }
+        initializer = std::move(std::get<ExprPtr>(value));
+    }
+    if (!match(TokenKind::Semicolon)) {
+        return ParseError{peek().location, "expected ';' after variable declaration"};
+    }
+    return StmtPtr(std::make_unique<VarDeclStmt>(location, name, std::move(initializer)));
 }
 
 Parser::StatementResult Parser::parse_statement() {
@@ -80,18 +101,23 @@ Parser::StatementResult Parser::parse_statement() {
         return StmtPtr(std::move(std::get<std::unique_ptr<BlockStmt>>(block)));
     }
 
-    if (!match(TokenKind::KwReturn)) {
-        return ParseError{peek().location, "expected statement"};
+    const SourceLocation location = peek().location;
+    if (match(TokenKind::Semicolon)) {
+        return StmtPtr(std::make_unique<ExprStmt>(location, nullptr));
     }
-    const SourceLocation location = previous().location;
+    const bool is_return = match(TokenKind::KwReturn);
     ParseResult value = parse_assignment();
     if (const auto* error = std::get_if<ParseError>(&value)) {
         return *error;
     }
     if (!match(TokenKind::Semicolon)) {
-        return ParseError{peek().location, "expected ';' after return value"};
+        return ParseError{peek().location, is_return ? "expected ';' after return value"
+                                                     : "expected ';' after expression"};
     }
-    return StmtPtr(std::make_unique<ReturnStmt>(location, std::move(std::get<ExprPtr>(value))));
+    if (is_return) {
+        return StmtPtr(std::make_unique<ReturnStmt>(location, std::move(std::get<ExprPtr>(value))));
+    }
+    return StmtPtr(std::make_unique<ExprStmt>(location, std::move(std::get<ExprPtr>(value))));
 }
 
 }  // namespace kern

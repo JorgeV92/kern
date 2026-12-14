@@ -34,6 +34,7 @@ private:
 
     FunctionResult parse_function();
     BlockResult parse_block();
+    StatementResult parse_declaration();
     StatementResult parse_statement();
 
     ParseResult parse_assignment();

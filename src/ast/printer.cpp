@@ -108,6 +108,28 @@ void append_statement(const Stmt& statement, std::string& output) {
         return;
     }
 
+    if (const auto* variable = dynamic_cast<const VarDeclStmt*>(&statement)) {
+        output += "(decl int ";
+        output += variable->name;
+        if (variable->initializer) {
+            output += ' ';
+            append_expression(*variable->initializer, output);
+        }
+        output += ')';
+        return;
+    }
+
+    if (const auto* expr = dynamic_cast<const ExprStmt*>(&statement)) {
+        if (!expr->expression) {
+            output += "(empty)";
+            return;
+        }
+        output += "(expr ";
+        append_expression(*expr->expression, output);
+        output += ')';
+        return;
+    }
+
     if (const auto* result = dynamic_cast<const ReturnStmt*>(&statement)) {
         output += "(return ";
         append_expression(*result->value, output);

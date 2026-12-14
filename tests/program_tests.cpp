@@ -62,6 +62,21 @@ void test_functions() {
                    "(program (function int empty (params) (block)))");
 }
 
+void test_block_items() {
+    expect_program("int main() { int n; n = 3; int m = n + 1; log(m); ; return m; }",
+                   "(program (function int main (params) (block (decl int n) (expr (= n 3))"
+                   " (decl int m (+ n 1)) (expr (call log m)) (empty) (return m))))");
+    expect_program("int f() { { int x = y = 0; } return x = 2; }",
+                   "(program (function int f (params) (block (block (decl int x (= y 0)))"
+                   " (return (= x 2)))))");
+
+    expect_error("int f(){\nint = 2; }", "variable name", 2, 5);
+    expect_error("int f(){\nint x = ; }", "expected expression after '='", 2, 9);
+    expect_error("int f(){\nint x }", "expected ';' after variable declaration", 2, 7);
+    expect_error("int f(){\nx = 1 }", "expected ';' after expression", 2, 7);
+    expect_error("int f(){\nint a, b; }", "expected ';'", 2, 6);
+}
+
 void test_locations() {
     const auto parsed = parse("int f(int n) {\r\n  return n;\r\n}");
     const auto* program = std::get_if<kern::Program>(&parsed);
@@ -99,6 +114,7 @@ void test_function_errors() {
 
 int main() {
     test_functions();
+    test_block_items();
     test_locations();
     test_function_errors();
 
