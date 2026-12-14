@@ -22,7 +22,10 @@ enum class TokenKind {
 
     Equal,
     EqualEqual,
+    Bang,
     BangEqual,
+    AmpAmp,
+    PipePipe,
     Less,
     LessEqual,
     Greater,

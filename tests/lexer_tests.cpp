@@ -137,6 +137,13 @@ void test_integers_and_operators() {
                   {kern::TokenKind::Equal, "="},
                   {kern::TokenKind::EndOfFile, ""}},
                  "comparison operators use maximal munch");
+    check_tokens("!!= && ||",
+                 {{kern::TokenKind::Bang, "!"},
+                  {kern::TokenKind::BangEqual, "!="},
+                  {kern::TokenKind::AmpAmp, "&&"},
+                  {kern::TokenKind::PipePipe, "||"},
+                  {kern::TokenKind::EndOfFile, ""}},
+                 "logical operators are distinct from inequality");
 }
 
 void test_punctuation() {
@@ -173,8 +180,8 @@ void test_errors() {
                 "unterminated comments point to their opening delimiter");
     check_error("int @", 1, 5, "unsupported character '@'",
                 "unsupported characters produce a located diagnostic");
-    check_error("int !", 1, 5, "expected '=' after '!'",
-                "a standalone bang is rejected");
+    check_error("x & y", 1, 3, "expected '&' after '&'", "a single ampersand is rejected");
+    check_error("x | y", 1, 3, "expected '|' after '|'", "a single pipe is rejected");
 }
 
 void test_locations() {
