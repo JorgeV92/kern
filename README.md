@@ -55,7 +55,7 @@ Source Code (.c)
 
 ## Example
 
-The following demonstrates the kind of C program Kern aims to support:
+Kern can parse [this factorial program](examples/factorial.c) into an AST.
 
 ```c
 int factorial(int n) {
@@ -76,12 +76,16 @@ int main() {
 
 ### Phase 1 — Foundations
 
-- [ ] Tokenization and lexical analysis
-- [ ] Recursive descent parser
-- [ ] Abstract Syntax Tree
-- [ ] Arithmetic and logical expressions
+- [x] Tokenization and lexical analysis
+- [x] Recursive descent parser
+- [x] Abstract Syntax Tree
+- [x] Arithmetic and logical expression parsing
 
 ### Phase 2 — Language Features
+
+The parser recognizes local `int` declarations, assignments, conditionals,
+`while` loops, and function definitions and calls. The items below track
+their behavior during analysis and execution.
 
 - [ ] Variables and assignments
 - [ ] Primitive types
@@ -115,18 +119,26 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Run the command-line program with a source file, inspect its tokens, or print an
-expression AST:
+Use `--tokens` to inspect tokens and `--ast` to print the syntax tree of an
+expression or program.
 
 ```sh
-./build/kern path/to/program.c
 ./build/kern --tokens examples/hello.c
 ./build/kern --ast examples/expression.c
+./build/kern --ast examples/hello.c
+./build/kern --ast examples/factorial.c
 ```
 
-Kern currently tokenizes source files and parses expressions, but does not parse
-statements or interpret programs. See [language support](docs/language.md) for
-current behavior and limitations.
+For `examples/hello.c`, the tree shows that multiplication binds more tightly
+than addition inside the return statement.
+
+```text
+(program (function int main (params) (block (return (+ 2 (* 3 4))))))
+```
+
+Running `./build/kern path/to/program.c` without a flag only reads the file.
+Semantic analysis and execution are still pending. See [language support](docs/language.md)
+for the grammar and limitations.
 
 ## References
 
