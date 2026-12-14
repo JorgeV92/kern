@@ -1,28 +1,42 @@
 #include "kern/parser/parser.hpp"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 namespace kern {
 namespace {
 
-[[nodiscard]] bool is_expression_operator(TokenKind kind) {
+struct BinaryInfo {
+    BinaryOperator op;
+    int precedence;
+};
+
+[[nodiscard]] std::optional<BinaryInfo> binary_operator(TokenKind kind) {
     switch (kind) {
-        case TokenKind::Equal:
-        case TokenKind::Plus:
-        case TokenKind::Minus:
-        case TokenKind::Star:
-        case TokenKind::Slash:
         case TokenKind::EqualEqual:
+            return BinaryInfo{BinaryOperator::Equal, 1};
         case TokenKind::BangEqual:
+            return BinaryInfo{BinaryOperator::NotEqual, 1};
         case TokenKind::Less:
+            return BinaryInfo{BinaryOperator::Less, 2};
         case TokenKind::LessEqual:
+            return BinaryInfo{BinaryOperator::LessEqual, 2};
         case TokenKind::Greater:
+            return BinaryInfo{BinaryOperator::Greater, 2};
         case TokenKind::GreaterEqual:
-            return true;
+            return BinaryInfo{BinaryOperator::GreaterEqual, 2};
+        case TokenKind::Plus:
+            return BinaryInfo{BinaryOperator::Add, 3};
+        case TokenKind::Minus:
+            return BinaryInfo{BinaryOperator::Subtract, 3};
+        case TokenKind::Star:
+            return BinaryInfo{BinaryOperator::Multiply, 4};
+        case TokenKind::Slash:
+            return BinaryInfo{BinaryOperator::Divide, 4};
         default:
-            return false;
+            return std::nullopt;
     }
 }
 
@@ -59,7 +73,7 @@ ParseResult Parser::parse_expression() {
 }
 
 ParseResult Parser::parse_assignment() {
-    ParseResult left = parse_equality();
+    ParseResult left = parse_binary(1);
     if (std::holds_alternative<ParseError>(left) || !match(TokenKind::Equal)) {
         return left;
     }
@@ -78,116 +92,27 @@ ParseResult Parser::parse_assignment() {
         *target, equal_location, std::move(std::get<ExprPtr>(right))));
 }
 
-ParseResult Parser::parse_equality() {
-    ParseResult left = parse_comparison();
-    if (std::holds_alternative<ParseError>(left)) {
-        return left;
-    }
-
-    ExprPtr left_expression = std::move(std::get<ExprPtr>(left));
-    while (check(TokenKind::EqualEqual) || check(TokenKind::BangEqual)) {
-        const Token operator_token = advance();
-        const BinaryOperator op = operator_token.kind == TokenKind::EqualEqual
-                                      ? BinaryOperator::Equal
-                                      : BinaryOperator::NotEqual;
-        ParseResult right = parse_comparison();
-        if (std::holds_alternative<ParseError>(right)) {
-            return right;
-        }
-        left_expression = std::make_unique<BinaryExpr>(
-            op, operator_token.location, std::move(left_expression),
-            std::move(std::get<ExprPtr>(right)));
-    }
-
-    return left_expression;
-}
-
-ParseResult Parser::parse_comparison() {
-    ParseResult left = parse_term();
-    if (std::holds_alternative<ParseError>(left)) {
-        return left;
-    }
-
-    ExprPtr left_expression = std::move(std::get<ExprPtr>(left));
-    while (check(TokenKind::Less) || check(TokenKind::LessEqual)
-           || check(TokenKind::Greater) || check(TokenKind::GreaterEqual)) {
-        const Token operator_token = advance();
-        BinaryOperator op = BinaryOperator::Less;
-        switch (operator_token.kind) {
-            case TokenKind::Less:
-                op = BinaryOperator::Less;
-                break;
-            case TokenKind::LessEqual:
-                op = BinaryOperator::LessEqual;
-                break;
-            case TokenKind::Greater:
-                op = BinaryOperator::Greater;
-                break;
-            case TokenKind::GreaterEqual:
-                op = BinaryOperator::GreaterEqual;
-                break;
-            default:
-                break;
-        }
-
-        ParseResult right = parse_term();
-        if (std::holds_alternative<ParseError>(right)) {
-            return right;
-        }
-        left_expression = std::make_unique<BinaryExpr>(
-            op, operator_token.location, std::move(left_expression),
-            std::move(std::get<ExprPtr>(right)));
-    }
-
-    return left_expression;
-}
-
-ParseResult Parser::parse_term() {
-    ParseResult left = parse_factor();
-    if (std::holds_alternative<ParseError>(left)) {
-        return left;
-    }
-
-    ExprPtr left_expression = std::move(std::get<ExprPtr>(left));
-    while (check(TokenKind::Plus) || check(TokenKind::Minus)) {
-        const Token operator_token = advance();
-        const BinaryOperator op = operator_token.kind == TokenKind::Plus
-                                      ? BinaryOperator::Add
-                                      : BinaryOperator::Subtract;
-        ParseResult right = parse_factor();
-        if (std::holds_alternative<ParseError>(right)) {
-            return right;
-        }
-        left_expression = std::make_unique<BinaryExpr>(
-            op, operator_token.location, std::move(left_expression),
-            std::move(std::get<ExprPtr>(right)));
-    }
-
-    return left_expression;
-}
-
-ParseResult Parser::parse_factor() {
+ParseResult Parser::parse_binary(int min_precedence) {
     ParseResult left = parse_unary();
     if (std::holds_alternative<ParseError>(left)) {
         return left;
     }
 
-    ExprPtr left_expression = std::move(std::get<ExprPtr>(left));
-    while (check(TokenKind::Star) || check(TokenKind::Slash)) {
-        const Token operator_token = advance();
-        const BinaryOperator op = operator_token.kind == TokenKind::Star
-                                      ? BinaryOperator::Multiply
-                                      : BinaryOperator::Divide;
-        ParseResult right = parse_unary();
+    ExprPtr expression = std::move(std::get<ExprPtr>(left));
+    while (const auto info = binary_operator(peek().kind)) {
+        if (info->precedence < min_precedence) {
+            break;
+        }
+        const SourceLocation location = advance().location;
+        // Only tighter operators belong to the right operand. Peers group left.
+        ParseResult right = parse_binary(info->precedence + 1);
         if (std::holds_alternative<ParseError>(right)) {
             return right;
         }
-        left_expression = std::make_unique<BinaryExpr>(
-            op, operator_token.location, std::move(left_expression),
-            std::move(std::get<ExprPtr>(right)));
+        expression = std::make_unique<BinaryExpr>(
+            info->op, location, std::move(expression), std::move(std::get<ExprPtr>(right)));
     }
-
-    return left_expression;
+    return expression;
 }
 
 ParseResult Parser::parse_unary() {
@@ -236,7 +161,8 @@ ParseResult Parser::parse_primary() {
         return expression;
     }
 
-    if (current_ > 0 && is_expression_operator(previous().kind)) {
+    if (current_ > 0 && (previous().kind == TokenKind::Equal
+                         || binary_operator(previous().kind))) {
         return ParseError{peek().location,
                           std::string("expected expression after '")
                               + std::string(previous().lexeme) + "'"};

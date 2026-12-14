@@ -39,10 +39,7 @@ private:
     StatementResult parse_control_statement();
 
     ParseResult parse_assignment();
-    ParseResult parse_equality();
-    ParseResult parse_comparison();
-    ParseResult parse_term();
-    ParseResult parse_factor();
+    ParseResult parse_binary(int min_precedence);
     ParseResult parse_unary();
     ParseResult parse_primary();
     ParseResult parse_call(const Token& callee);
