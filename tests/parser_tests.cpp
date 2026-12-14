@@ -369,6 +369,28 @@ void test_deep_nesting() {
                    "reasonable nesting depth preserves the enclosed expression");
 }
 
+void test_expression_limits() {
+    std::string calls;
+    std::string assignments;
+    for (int i = 0; i < 257; ++i) {
+        calls += "f(";
+        assignments += "x=";
+    }
+    expect_error(calls + "1" + std::string(257, ')'), "expression nesting", 1, 515,
+                 "nested calls share the expression nesting limit");
+    expect_error(assignments + "1", "expression nesting", 1, 515,
+                 "nested assignments stop before exhausting the call stack");
+    expect_error(std::string(257, '!') + "1", "expression nesting", 1, 258,
+                 "unary operators count toward the nesting limit");
+
+    std::string chain = "1";
+    for (int i = 0; i < 2049; ++i) {
+        chain += "+1";
+    }
+    expect_error(chain, "too many binary operators", 1, 4098,
+                 "flat binary chains cannot produce unbounded tree depth");
+}
+
 void test_empty_token_stream() {
     const std::vector<kern::Token> tokens;
     kern::Parser parser(tokens);
@@ -402,6 +424,7 @@ int main() {
     test_calls();
     test_trailing_tokens_and_invalid_assignments();
     test_deep_nesting();
+    test_expression_limits();
     test_empty_token_stream();
 
     if (failures != 0) {

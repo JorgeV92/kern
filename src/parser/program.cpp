@@ -45,7 +45,7 @@ Parser::FunctionResult Parser::parse_function() {
         return ParseError{peek().location, "expected ')' after function parameters"};
     }
 
-    BlockResult body = parse_block();
+    BlockResult body = parse_block(0);
     if (const auto* error = std::get_if<ParseError>(&body)) {
         return *error;
     }
@@ -53,7 +53,7 @@ Parser::FunctionResult Parser::parse_function() {
                     std::move(std::get<std::unique_ptr<BlockStmt>>(body))};
 }
 
-Parser::BlockResult Parser::parse_block() {
+Parser::BlockResult Parser::parse_block(std::size_t depth) {
     if (!match(TokenKind::LeftBrace)) {
         return ParseError{peek().location, "expected '{' to start function body"};
     }
@@ -63,7 +63,7 @@ Parser::BlockResult Parser::parse_block() {
             return ParseError{peek().location, "expected '}' to close block"};
         }
         StatementResult statement = check(TokenKind::KwInt) ? parse_declaration()
-                                                            : parse_statement();
+                                                            : parse_statement(depth);
         if (const auto* error = std::get_if<ParseError>(&statement)) {
             return *error;
         }
@@ -92,9 +92,12 @@ Parser::StatementResult Parser::parse_declaration() {
     return StmtPtr(std::make_unique<VarDeclStmt>(location, name, std::move(initializer)));
 }
 
-Parser::StatementResult Parser::parse_statement() {
+Parser::StatementResult Parser::parse_statement(std::size_t depth) {
+    if (depth > max_nesting) {
+        return ParseError{peek().location, "statement nesting limit exceeded"};
+    }
     if (check(TokenKind::KwIf) || check(TokenKind::KwWhile)) {
-        return parse_control_statement();
+        return parse_control_statement(depth);
     }
     if (check(TokenKind::KwElse)) {
         return ParseError{peek().location, "unexpected 'else' without a matching 'if'"};
@@ -103,7 +106,7 @@ Parser::StatementResult Parser::parse_statement() {
         return ParseError{peek().location, "expected statement"};
     }
     if (check(TokenKind::LeftBrace)) {
-        BlockResult block = parse_block();
+        BlockResult block = parse_block(depth + 1);
         if (const auto* error = std::get_if<ParseError>(&block)) {
             return *error;
         }
@@ -129,7 +132,7 @@ Parser::StatementResult Parser::parse_statement() {
     return StmtPtr(std::make_unique<ExprStmt>(location, std::move(std::get<ExprPtr>(value))));
 }
 
-Parser::StatementResult Parser::parse_control_statement() {
+Parser::StatementResult Parser::parse_control_statement(std::size_t depth) {
     const Token keyword = advance();
     const bool is_while = keyword.kind == TokenKind::KwWhile;
     if (!match(TokenKind::LeftParen)) {
@@ -144,7 +147,7 @@ Parser::StatementResult Parser::parse_control_statement() {
         return ParseError{peek().location, "expected ')' after condition"};
     }
 
-    StatementResult body = parse_statement();
+    StatementResult body = parse_statement(depth + 1);
     if (const auto* error = std::get_if<ParseError>(&body)) {
         return *error;
     }
@@ -158,7 +161,7 @@ Parser::StatementResult Parser::parse_control_statement() {
     // Parsing the then branch first binds each else to the nearest unmatched if.
     StmtPtr alternative;
     if (match(TokenKind::KwElse)) {
-        StatementResult branch = parse_statement();
+        StatementResult branch = parse_statement(depth + 1);
         if (const auto* error = std::get_if<ParseError>(&branch)) {
             return *error;
         }

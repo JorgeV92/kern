@@ -3,6 +3,7 @@
 #include "kern/parser/parser.hpp"
 
 #include <iostream>
+#include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -101,6 +102,23 @@ void test_control_flow() {
     expect_error("int f(){\nelse ; }", "unexpected 'else'", 2, 1);
 }
 
+void test_statement_limits() {
+    std::string nested = "int f(){\n";
+    for (int i = 0; i < 257; ++i) {
+        nested += "if(x)\n";
+    }
+    expect_error(nested + ";}", "statement nesting", 259, 1);
+    expect_error("int f(){\n" + std::string(257, '{') + ";" + std::string(258, '}'),
+                 "statement nesting", 2, 258);
+
+    std::string siblings = "int f(){";
+    for (int i = 0; i < 2100; ++i) {
+        siblings += "x=x+1;";
+    }
+    check(std::holds_alternative<kern::Program>(parse(siblings + "}")),
+          "sibling statements have independent expression and nesting limits");
+}
+
 void test_locations() {
     const auto parsed = parse("int f(int n) {\r\n  return n;\r\n}");
     const auto* program = std::get_if<kern::Program>(&parsed);
@@ -140,6 +158,7 @@ int main() {
     test_functions();
     test_block_items();
     test_control_flow();
+    test_statement_limits();
     test_locations();
     test_function_errors();
 

@@ -76,8 +76,11 @@ ParseResult Parser::parse_expression() {
     return expression;
 }
 
-ParseResult Parser::parse_assignment() {
-    ParseResult left = parse_binary(1);
+ParseResult Parser::parse_assignment(std::size_t depth) {
+    if (depth == 0) {
+        binary_count_ = 0;
+    }
+    ParseResult left = parse_binary(1, depth);
     if (std::holds_alternative<ParseError>(left) || !match(TokenKind::Equal)) {
         return left;
     }
@@ -88,7 +91,7 @@ ParseResult Parser::parse_assignment() {
         return ParseError{equal_location, "expected an identifier as assignment target"};
     }
 
-    ParseResult right = parse_assignment();
+    ParseResult right = parse_assignment(depth + 1);
     if (std::holds_alternative<ParseError>(right)) {
         return right;
     }
@@ -96,8 +99,8 @@ ParseResult Parser::parse_assignment() {
         *target, equal_location, std::move(std::get<ExprPtr>(right))));
 }
 
-ParseResult Parser::parse_binary(int min_precedence) {
-    ParseResult left = parse_unary();
+ParseResult Parser::parse_binary(int min_precedence, std::size_t depth) {
+    ParseResult left = parse_unary(depth);
     if (std::holds_alternative<ParseError>(left)) {
         return left;
     }
@@ -107,9 +110,13 @@ ParseResult Parser::parse_binary(int min_precedence) {
         if (info->precedence < min_precedence) {
             break;
         }
+        // Flat chains parse iteratively but printing and destroying the tree recurse.
+        if (++binary_count_ > max_binary_operators) {
+            return ParseError{peek().location, "too many binary operators in expression"};
+        }
         const SourceLocation location = advance().location;
         // Only tighter operators belong to the right operand. Peers group left.
-        ParseResult right = parse_binary(info->precedence + 1);
+        ParseResult right = parse_binary(info->precedence + 1, depth + 1);
         if (std::holds_alternative<ParseError>(right)) {
             return right;
         }
@@ -119,7 +126,10 @@ ParseResult Parser::parse_binary(int min_precedence) {
     return expression;
 }
 
-ParseResult Parser::parse_unary() {
+ParseResult Parser::parse_unary(std::size_t depth) {
+    if (depth > max_nesting) {
+        return ParseError{peek().location, "expression nesting limit exceeded"};
+    }
     UnaryOperator unary_operator = UnaryOperator::Plus;
     if (match(TokenKind::Plus)) {
         unary_operator = UnaryOperator::Plus;
@@ -128,11 +138,11 @@ ParseResult Parser::parse_unary() {
     } else if (match(TokenKind::Bang)) {
         unary_operator = UnaryOperator::LogicalNot;
     } else {
-        return parse_primary();
+        return parse_primary(depth);
     }
 
     const Token operator_token = previous();
-    ParseResult operand = parse_unary();
+    ParseResult operand = parse_unary(depth + 1);
     if (std::holds_alternative<ParseError>(operand)) {
         return operand;
     }
@@ -142,7 +152,7 @@ ParseResult Parser::parse_unary() {
                                                std::move(std::get<ExprPtr>(operand))));
 }
 
-ParseResult Parser::parse_primary() {
+ParseResult Parser::parse_primary(std::size_t depth) {
     if (match(TokenKind::IntegerLiteral)) {
         const Token literal = previous();
         return ExprPtr(std::make_unique<IntegerLiteralExpr>(literal.location, literal.lexeme));
@@ -151,13 +161,13 @@ ParseResult Parser::parse_primary() {
     if (match(TokenKind::Identifier)) {
         const Token identifier = previous();
         if (match(TokenKind::LeftParen)) {
-            return parse_call(identifier);
+            return parse_call(identifier, depth);
         }
         return ExprPtr(std::make_unique<IdentifierExpr>(identifier.location, identifier.lexeme));
     }
 
     if (match(TokenKind::LeftParen)) {
-        ParseResult expression = parse_assignment();
+        ParseResult expression = parse_assignment(depth + 1);
         if (std::holds_alternative<ParseError>(expression)) {
             return expression;
         }
@@ -183,11 +193,11 @@ ParseResult Parser::parse_primary() {
                           + "'; expected expression"};
 }
 
-ParseResult Parser::parse_call(const Token& callee) {
+ParseResult Parser::parse_call(const Token& callee, std::size_t depth) {
     std::vector<ExprPtr> arguments;
     if (!check(TokenKind::RightParen)) {
         do {
-            ParseResult argument = parse_assignment();
+            ParseResult argument = parse_assignment(depth + 1);
             if (const auto* error = std::get_if<ParseError>(&argument)) {
                 return *error;
             }
