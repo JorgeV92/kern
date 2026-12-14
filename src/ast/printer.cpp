@@ -54,6 +54,17 @@ void append_expression(const Expr& expression, std::string& output) {
         return;
     }
 
+    if (const auto* call = dynamic_cast<const CallExpr*>(&expression)) {
+        output += "(call ";
+        output += call->callee;
+        for (const auto& argument : call->arguments) {
+            output += ' ';
+            append_expression(*argument, output);
+        }
+        output += ')';
+        return;
+    }
+
     if (const auto* assignment = dynamic_cast<const AssignmentExpr*>(&expression)) {
         output += "(= ";
         output += assignment->name;

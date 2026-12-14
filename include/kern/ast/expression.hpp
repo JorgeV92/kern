@@ -5,6 +5,7 @@
 #include <memory>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace kern {
 
@@ -35,6 +36,15 @@ struct IdentifierExpr final : Expr {
         : Expr(source_location), name(identifier) {}
 
     std::string_view name;
+};
+
+struct CallExpr final : Expr {
+    CallExpr(SourceLocation source_location, std::string_view function_name,
+             std::vector<ExprPtr> args)
+        : Expr(source_location), callee(function_name), arguments(std::move(args)) {}
+
+    std::string_view callee;
+    std::vector<ExprPtr> arguments;
 };
 
 struct AssignmentExpr final : Expr {

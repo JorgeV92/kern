@@ -219,6 +219,9 @@ ParseResult Parser::parse_primary() {
 
     if (match(TokenKind::Identifier)) {
         const Token identifier = previous();
+        if (match(TokenKind::LeftParen)) {
+            return parse_call(identifier);
+        }
         return ExprPtr(std::make_unique<IdentifierExpr>(identifier.location, identifier.lexeme));
     }
 
@@ -246,6 +249,24 @@ ParseResult Parser::parse_primary() {
     return ParseError{peek().location,
                       std::string("unexpected token '") + std::string(peek().lexeme)
                           + "'; expected expression"};
+}
+
+ParseResult Parser::parse_call(const Token& callee) {
+    std::vector<ExprPtr> arguments;
+    if (!check(TokenKind::RightParen)) {
+        do {
+            ParseResult argument = parse_assignment();
+            if (const auto* error = std::get_if<ParseError>(&argument)) {
+                return *error;
+            }
+            arguments.push_back(std::move(std::get<ExprPtr>(argument)));
+        } while (match(TokenKind::Comma));
+    }
+    if (!match(TokenKind::RightParen)) {
+        return ParseError{peek().location, "expected ')' after function arguments"};
+    }
+    return ExprPtr(std::make_unique<CallExpr>(callee.location, callee.lexeme,
+                                               std::move(arguments)));
 }
 
 const Token& Parser::peek() const {

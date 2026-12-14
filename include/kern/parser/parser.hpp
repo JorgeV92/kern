@@ -31,6 +31,7 @@ private:
     ParseResult parse_factor();
     ParseResult parse_unary();
     ParseResult parse_primary();
+    ParseResult parse_call(const Token& callee);
 
     [[nodiscard]] const Token& peek() const;
     [[nodiscard]] const Token& previous() const;

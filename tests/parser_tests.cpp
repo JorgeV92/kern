@@ -326,6 +326,17 @@ void test_identifiers_and_assignments() {
     }
 }
 
+void test_calls() {
+    expect_expression("read()", "(call read)");
+    expect_expression("n * factorial(n - 1)", "(* n (call factorial (- n 1)))");
+    expect_expression("-f(g(), x = 2, a + b * c)", "(- (call f (call g) (= x 2) (+ a (* b c))))");
+    expect_error("f(,x)", "expected expression", 1, 3, "missing first argument");
+    expect_error("f(1,)", "expected expression", 1, 5, "trailing argument comma");
+    expect_error("f(1 2)", "expected ')'", 1, 5, "arguments need commas");
+    expect_error("f(1", "expected ')'", 1, 4, "unclosed call");
+    expect_error("f() = 1", "assignment target", 1, 5, "cannot assign to a call");
+}
+
 void test_trailing_tokens_and_invalid_assignments() {
     expect_error("1 2", "unexpected token '2' after expression", 1, 3,
                  "trailing tokens are rejected");
@@ -376,6 +387,7 @@ int main() {
     test_missing_operands();
     test_parenthesis_errors();
     test_identifiers_and_assignments();
+    test_calls();
     test_trailing_tokens_and_invalid_assignments();
     test_deep_nesting();
     test_empty_token_stream();
