@@ -54,4 +54,22 @@ struct ReturnStmt final : Stmt {
     ExprPtr value;
 };
 
+struct IfStmt final : Stmt {
+    IfStmt(SourceLocation keyword_location, ExprPtr test, StmtPtr consequent, StmtPtr alternative)
+        : Stmt(keyword_location), condition(std::move(test)), then_branch(std::move(consequent)),
+          else_branch(std::move(alternative)) {}
+
+    ExprPtr condition;
+    StmtPtr then_branch;
+    StmtPtr else_branch;  // Null when there is no else clause.
+};
+
+struct WhileStmt final : Stmt {
+    WhileStmt(SourceLocation keyword_location, ExprPtr test, StmtPtr loop_body)
+        : Stmt(keyword_location), condition(std::move(test)), body(std::move(loop_body)) {}
+
+    ExprPtr condition;
+    StmtPtr body;
+};
+
 }  // namespace kern

@@ -36,6 +36,7 @@ private:
     BlockResult parse_block();
     StatementResult parse_declaration();
     StatementResult parse_statement();
+    StatementResult parse_control_statement();
 
     ParseResult parse_assignment();
     ParseResult parse_equality();

@@ -137,6 +137,28 @@ void append_statement(const Stmt& statement, std::string& output) {
         return;
     }
 
+    if (const auto* branch = dynamic_cast<const IfStmt*>(&statement)) {
+        output += "(if ";
+        append_expression(*branch->condition, output);
+        output += ' ';
+        append_statement(*branch->then_branch, output);
+        if (branch->else_branch) {
+            output += ' ';
+            append_statement(*branch->else_branch, output);
+        }
+        output += ')';
+        return;
+    }
+
+    if (const auto* loop = dynamic_cast<const WhileStmt*>(&statement)) {
+        output += "(while ";
+        append_expression(*loop->condition, output);
+        output += ' ';
+        append_statement(*loop->body, output);
+        output += ')';
+        return;
+    }
+
     throw std::invalid_argument("unsupported statement node");
 }
 

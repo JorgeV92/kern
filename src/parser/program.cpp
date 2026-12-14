@@ -93,6 +93,15 @@ Parser::StatementResult Parser::parse_declaration() {
 }
 
 Parser::StatementResult Parser::parse_statement() {
+    if (check(TokenKind::KwIf) || check(TokenKind::KwWhile)) {
+        return parse_control_statement();
+    }
+    if (check(TokenKind::KwElse)) {
+        return ParseError{peek().location, "unexpected 'else' without a matching 'if'"};
+    }
+    if (at_end() || check(TokenKind::RightBrace) || check(TokenKind::KwInt)) {
+        return ParseError{peek().location, "expected statement"};
+    }
     if (check(TokenKind::LeftBrace)) {
         BlockResult block = parse_block();
         if (const auto* error = std::get_if<ParseError>(&block)) {
@@ -118,6 +127,45 @@ Parser::StatementResult Parser::parse_statement() {
         return StmtPtr(std::make_unique<ReturnStmt>(location, std::move(std::get<ExprPtr>(value))));
     }
     return StmtPtr(std::make_unique<ExprStmt>(location, std::move(std::get<ExprPtr>(value))));
+}
+
+Parser::StatementResult Parser::parse_control_statement() {
+    const Token keyword = advance();
+    const bool is_while = keyword.kind == TokenKind::KwWhile;
+    if (!match(TokenKind::LeftParen)) {
+        return ParseError{peek().location, is_while ? "expected '(' after 'while'"
+                                                    : "expected '(' after 'if'"};
+    }
+    ParseResult test = parse_assignment();
+    if (const auto* error = std::get_if<ParseError>(&test)) {
+        return *error;
+    }
+    if (!match(TokenKind::RightParen)) {
+        return ParseError{peek().location, "expected ')' after condition"};
+    }
+
+    StatementResult body = parse_statement();
+    if (const auto* error = std::get_if<ParseError>(&body)) {
+        return *error;
+    }
+    auto condition = std::move(std::get<ExprPtr>(test));
+    auto statement = std::move(std::get<StmtPtr>(body));
+    if (is_while) {
+        return StmtPtr(std::make_unique<WhileStmt>(keyword.location, std::move(condition),
+                                                  std::move(statement)));
+    }
+
+    // Parsing the then branch first binds each else to the nearest unmatched if.
+    StmtPtr alternative;
+    if (match(TokenKind::KwElse)) {
+        StatementResult branch = parse_statement();
+        if (const auto* error = std::get_if<ParseError>(&branch)) {
+            return *error;
+        }
+        alternative = std::move(std::get<StmtPtr>(branch));
+    }
+    return StmtPtr(std::make_unique<IfStmt>(keyword.location, std::move(condition),
+                                            std::move(statement), std::move(alternative)));
 }
 
 }  // namespace kern

@@ -77,6 +77,27 @@ void test_block_items() {
     expect_error("int f(){\nint a, b; }", "expected ';'", 2, 6);
 }
 
+void test_control_flow() {
+    expect_program("int f(int n) { while (n > 0) { n = n - 1; } return n; }",
+                   "(program (function int f (params (int n)) (block"
+                   " (while (> n 0) (block (expr (= n (- n 1))))) (return n))))");
+    expect_program("int f() { if (a) if (b) return 1; else return 2; }",
+                   "(program (function int f (params) (block"
+                   " (if a (if b (return 1) (return 2))))))");
+    expect_program("int f() { if (a) { if (b) ; } else while (x = next()) use(x); }",
+                   "(program (function int f (params) (block (if a (block (if b (empty)))"
+                   " (while (= x (call next)) (expr (call use x)))))))");
+
+    expect_error("int f(){\nif x) ; }", "expected '(' after 'if'", 2, 4);
+    expect_error("int f(){\nwhile x ; }", "expected '(' after 'while'", 2, 7);
+    expect_error("int f(){\nif () ; }", "expected expression", 2, 5);
+    expect_error("int f(){\nwhile (x {} }", "expected ')' after condition", 2, 10);
+    expect_error("int f(){\nif (x) int y; }", "expected statement", 2, 8);
+    expect_error("int f(){\nwhile (x) }", "expected statement", 2, 11);
+    expect_error("int f(){\nif (x) ; else", "expected statement", 2, 14);
+    expect_error("int f(){\nelse ; }", "unexpected 'else'", 2, 1);
+}
+
 void test_locations() {
     const auto parsed = parse("int f(int n) {\r\n  return n;\r\n}");
     const auto* program = std::get_if<kern::Program>(&parsed);
@@ -115,6 +136,7 @@ void test_function_errors() {
 int main() {
     test_functions();
     test_block_items();
+    test_control_flow();
     test_locations();
     test_function_errors();
 
